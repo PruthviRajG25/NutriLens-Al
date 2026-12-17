@@ -1,11 +1,11 @@
-# NutriLens AI
+# NutriLens AI — Part 3
 
 **AI-Powered Personalized Nutrition and Health Intelligence Platform**.
 
 ## Repository Structure
 
 ```text
-NutriLens-AI/
+NutriLens-AI-Part-3/
 ├── client/        # React + TypeScript + Vite + Tailwind CSS frontend
 ├── server/        # Node.js + Express + TypeScript + MongoDB backend
 ├── ai-service/    # Python + FastAPI + Tesseract + PyMuPDF + LLM/RAG service

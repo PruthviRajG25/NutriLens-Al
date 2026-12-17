@@ -185,8 +185,8 @@ export function OllamaScanVoicePanel({ scan }: OllamaScanVoicePanelProps) {
   return (
     <Card className="border-emerald-200/80 dark:border-emerald-500/30">
       <CardHeader
-        title="Nutri-Grade & Local Ollama Voice Agent"
-        subtitle="Fast on-device response with Hindi & English voice support"
+        title="Nutri-Grade & AI Voice Agent"
+        subtitle="Gemini-powered scan summary with Hindi & English voice support"
         action={
           <div className="flex flex-wrap items-center gap-1.5">
             {VOICE_LANGUAGES.map((lang) => (
@@ -213,12 +213,23 @@ export function OllamaScanVoicePanel({ scan }: OllamaScanVoicePanelProps) {
 
           <div className="flex flex-1 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge tone={response?.usedOllama ? 'success' : 'info'}>
+              <StatusBadge
+                tone={
+                  response?.usedOllama ||
+                  response?.modelUsed?.toLowerCase().includes('gemini')
+                    ? 'success'
+                    : 'info'
+                }
+              >
                 <Sparkles className="h-3 w-3" />
                 <span>
                   {response?.modelUsed
-                    ? `Ollama (${response.modelUsed})`
-                    : 'Local Ollama'}
+                    ? response.usedOllama
+                      ? `Ollama (${response.modelUsed})`
+                      : response.modelUsed.toLowerCase().includes('gemini')
+                        ? `Gemini (${response.modelUsed})`
+                        : response.modelUsed
+                    : 'AI Assistant'}
                 </span>
               </StatusBadge>
               {response?.responseTimeMs ? (
@@ -285,7 +296,7 @@ export function OllamaScanVoicePanel({ scan }: OllamaScanVoicePanelProps) {
             placeholder={
               language === 'hi'
                 ? 'इस उत्पाद के बारे में हिन्दी में पूछें...'
-                : 'Ask local Ollama about this scan...'
+                : 'Ask Gemini AI about this scan...'
             }
             className="flex-1 rounded-xl border border-border bg-card px-3.5 py-2 text-sm text-ink focus:border-brand-green focus:outline-none"
           />

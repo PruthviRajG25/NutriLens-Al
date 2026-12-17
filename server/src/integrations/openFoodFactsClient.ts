@@ -174,6 +174,29 @@ export function mapOpenFoodFactsProduct(
   }
 }
 
+const BARCODE_CACHE_TTL_MS = 15 * 60 * 1000
+const barcodeResultCache = new Map<
+  string,
+  { expiresAt: number; value: MappedBarcodeProduct }
+>()
+
+function cloneCachedProduct(product: MappedBarcodeProduct): MappedBarcodeProduct {
+  return {
+    ...product,
+    extractedNutrition: { ...product.extractedNutrition },
+    micronutrients: { ...product.micronutrients },
+    allergens: [...product.allergens],
+    warnings: [...product.warnings],
+  }
+}
+
+function withSoftTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ])
+}
+
 export async function lookupOpenFoodFactsBarcode(
   barcode: string,
 ): Promise<MappedBarcodeProduct> {
@@ -184,7 +207,7 @@ export async function lookupOpenFoodFactsBarcode(
       `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`,
       {
         params: { fields },
-        timeout: 10000,
+        timeout: 4500,
         headers: {
           'User-Agent': 'NutriLens-AI/1.0 (Academic Mini Project)',
         },
@@ -213,27 +236,49 @@ export async function lookupOpenFoodFactsBarcode(
 export async function lookupBarcodeProduct(
   barcode: string,
 ): Promise<MappedBarcodeProduct> {
-  try {
-    const offResult = await lookupOpenFoodFactsBarcode(barcode)
-    if (offResult.extractedNutrition.productName === `Product (${barcode})`) {
-      const alt = await lookupBarcodeListCom(barcode)
-      if (alt?.extractedNutrition.productName) {
-        offResult.extractedNutrition.productName =
-          alt.extractedNutrition.productName
-      }
+  const cached = barcodeResultCache.get(barcode)
+  if (cached && cached.expiresAt > Date.now()) {
+    return cloneCachedProduct(cached.value)
+  }
+
+  // Run OpenFoodFacts and barcode-list.com in parallel for faster resolution
+  const [offSettled, altSettled] = await Promise.allSettled([
+    lookupOpenFoodFactsBarcode(barcode),
+    lookupBarcodeListCom(barcode),
+  ])
+
+  let resolved: MappedBarcodeProduct
+  if (offSettled.status === 'fulfilled') {
+    resolved = offSettled.value
+    if (
+      resolved.extractedNutrition.productName === `Product (${barcode})` &&
+      altSettled.status === 'fulfilled' &&
+      altSettled.value?.extractedNutrition.productName
+    ) {
+      resolved.extractedNutrition.productName =
+        altSettled.value.extractedNutrition.productName
     }
-    if (offResult.extractedNutrition.calories === null) {
-      return await enrichProductNutritionByName(offResult)
+    if (resolved.extractedNutrition.calories === null) {
+      resolved = await withSoftTimeout(
+        enrichProductNutritionByName(resolved),
+        3000,
+        resolved,
+      )
+    } else if (!hasAnyMicronutrient(resolved.micronutrients)) {
+      resolved = await withSoftTimeout(
+        enrichMissingMicronutrientsOnly(resolved),
+        2200,
+        resolved,
+      )
     }
-    if (!hasAnyMicronutrient(offResult.micronutrients)) {
-      return await enrichMissingMicronutrientsOnly(offResult)
-    }
-    return offResult
-  } catch (offErr) {
-    const fallback = await lookupBarcodeListCom(barcode)
-    if (fallback) {
-      return await enrichProductNutritionByName(fallback)
-    }
+  } else if (altSettled.status === 'fulfilled' && altSettled.value) {
+    resolved = await withSoftTimeout(
+      enrichProductNutritionByName(altSettled.value),
+      3000,
+      altSettled.value,
+    )
+  } else {
+    const offErr = offSettled.reason
     if (offErr instanceof AppError && offErr.code === 'PRODUCT_NOT_FOUND') {
       throw new AppError(
         404,
@@ -243,4 +288,10 @@ export async function lookupBarcodeProduct(
     }
     throw offErr
   }
+
+  barcodeResultCache.set(barcode, {
+    expiresAt: Date.now() + BARCODE_CACHE_TTL_MS,
+    value: cloneCachedProduct(resolved),
+  })
+  return resolved
 }

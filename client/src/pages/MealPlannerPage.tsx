@@ -135,11 +135,26 @@ export function MealPlannerPage() {
     }
   }
 
+  function syncTitleWithDate(currentTitle: string, nextDateKey: string): string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDateKey)) return currentTitle
+    const formattedDate = new Date(`${nextDateKey}T00:00:00`).toLocaleDateString(
+      'en-IN',
+      { month: 'short', day: 'numeric' },
+    )
+    if (/·\s*\d{1,2}\s+[A-Za-z]{3,9}$/.test(currentTitle.trim())) {
+      return currentTitle.trim().replace(/·\s*\d{1,2}\s+[A-Za-z]{3,9}$/, `· ${formattedDate}`)
+    }
+    return currentTitle
+  }
+
   async function handleSavePlanMeta(planId: string) {
     setError(null)
     try {
+      const nextTitle = editPlanDateKey
+        ? syncTitleWithDate(editPlanTitle, editPlanDateKey).trim()
+        : editPlanTitle.trim()
       const updated = await updateMealPlan(planId, {
-        title: editPlanTitle.trim() || undefined,
+        title: nextTitle || undefined,
         dateKey: editPlanDateKey || undefined,
       })
       setPlans((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
@@ -695,7 +710,13 @@ export function MealPlannerPage() {
                           <input
                             type="date"
                             value={editPlanDateKey}
-                            onChange={(e) => setEditPlanDateKey(e.target.value)}
+                            onChange={(e) => {
+                              const nextDate = e.target.value
+                              setEditPlanDateKey(nextDate)
+                              setEditPlanTitle((prev) =>
+                                syncTitleWithDate(prev, nextDate),
+                              )
+                            }}
                             className="rounded-lg border border-line bg-[var(--color-editorial-surface)] px-2 py-1 text-xs text-heading focus:outline-none"
                           />
                           <button

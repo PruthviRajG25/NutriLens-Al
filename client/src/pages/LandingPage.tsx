@@ -10,7 +10,7 @@ import {
   UserCircle2,
   X,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import dishChole from '../assets/dish-chole.jpg'
 import dishDosa from '../assets/dish-dosa.jpg'
@@ -51,9 +51,13 @@ function FloatingLeaf({ className }: { className?: string }) {
 
 export function LandingPage() {
   const { isAuthenticated } = useAuth()
-  const { theme, toggleTheme } = useTheme()
+  const { theme, toggleTheme, setTheme } = useTheme()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const isDark = theme === 'dark'
+
+  useEffect(() => {
+    setTheme('dark')
+  }, [setTheme])
 
   return (
     <div

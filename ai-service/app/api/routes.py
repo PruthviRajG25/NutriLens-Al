@@ -3,11 +3,12 @@ import edge_tts
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import Response
 from app.core.config import get_settings, resolve_tesseract_path
+from app.extractors.barcode_digit_extractor import extract_barcode_digits_from_image
 from app.extractors.food_label_extractor import (
     extract_food_label_from_image,
     extract_food_label_from_images,
 )
-from app.extractors.lab_report_extractor import extract_lab_report
+from app.extractors.lab_report_extractor import extract_lab_report_with_llm
 from app.llm.explainer import (
     generate_grounded_chat_reply,
     generate_nutrition_explanations,
@@ -18,6 +19,7 @@ from app.llm.ollama_agent import (
     get_ollama_status,
 )
 from app.schemas.models import (
+    BarcodeDigitsResponse,
     ChatRequest,
     ChatResponse,
     ExplainNutritionRequest,
@@ -89,6 +91,20 @@ async def extract_food_label_multi(
     return extract_food_label_from_images(loaded)
 
 
+@router.post("/extract/barcode-digits", response_model=BarcodeDigitsResponse)
+async def extract_barcode_digits_endpoint(
+    file: UploadFile = File(...),
+) -> BarcodeDigitsResponse:
+    if file.content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=400, detail="Only JPG, PNG, and WebP images are supported."
+        )
+    raw = await file.read()
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image exceeds 5 MB limit.")
+    return extract_barcode_digits_from_image(raw)
+
+
 @router.post("/extract/lab-report", response_model=LabReportExtractionResponse)
 async def extract_lab_report_endpoint(
     file: UploadFile = File(...),
@@ -100,7 +116,9 @@ async def extract_lab_report_endpoint(
     raw = await file.read()
     if len(raw) > 10 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="Report exceeds 10 MB limit.")
-    return extract_lab_report(raw, file.filename or "report", file.content_type or "")
+    return await extract_lab_report_with_llm(
+        raw, file.filename or "report", file.content_type or ""
+    )
 
 
 @router.post("/explain/nutrition", response_model=ExplainNutritionResponse)

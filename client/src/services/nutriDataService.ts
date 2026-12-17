@@ -515,6 +515,26 @@ export async function lookupBarcodeScan(barcode: string): Promise<LabelScan> {
   }
 }
 
+export async function lookupBarcodeFromImage(file: Blob): Promise<LabelScan> {
+  if (IS_MOCK_API) {
+    return lookupBarcodeScan('8901491101837')
+  }
+  const formData = new FormData()
+  formData.append('image', file, 'barcode-capture.png')
+  try {
+    const { data } = await apiClient.post<{
+      success: boolean
+      data: { barcode: string; scan: LabelScan }
+    }>('/nutriscan/barcode-ocr', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 20000,
+    })
+    return data.data.scan
+  } catch (error) {
+    throw new Error(getApiErrorMessage(error))
+  }
+}
+
 export async function confirmFoodLabelScan(
   scanId: string,
   confirmedNutrition: NutritionFields,
@@ -666,6 +686,7 @@ export async function uploadLabReport(file: File): Promise<LabReport> {
       data: { report: LabReport }
     }>('/reports', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
     })
     return data.data.report
   } catch (error) {

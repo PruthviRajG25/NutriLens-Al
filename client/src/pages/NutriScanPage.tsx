@@ -403,6 +403,18 @@ export function NutriScanPage() {
             setScannerOpen(false)
             void runBarcodeLookup(code)
           }}
+          onScanResolved={(resolvedScan) => {
+            setScannerOpen(false)
+            setError(null)
+            setScans((prev) => [resolvedScan, ...prev])
+            setActiveScan(resolvedScan)
+            setEditableFields({ ...resolvedScan.extractedNutrition })
+            setEditableMicronutrients({
+              ...EMPTY_MICRONUTRIENTS,
+              ...(resolvedScan.micronutrients ?? {}),
+            })
+            setBarcodeInput(resolvedScan.barcode ?? '')
+          }}
           onClose={() => setScannerOpen(false)}
         />
       ) : null}

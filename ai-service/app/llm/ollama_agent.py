@@ -97,6 +97,35 @@ def _format_nutri_grade_context(grade_info: NutriGradeLabelInfo | None) -> str:
     return " | ".join(parts)
 
 
+async def _call_configured_llm(
+    messages: list[dict[str, str]],
+    api_key: str,
+    base_url: str,
+    model: str,
+) -> str | None:
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.post(
+                f"{base_url.rstrip('/')}/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "messages": messages,
+                    "temperature": 0.2,
+                    "max_tokens": 220,
+                },
+            )
+            resp.raise_for_status()
+            body = resp.json()
+            answer = body["choices"][0]["message"]["content"].strip()
+            return answer or None
+    except Exception:
+        return None
+
+
 async def _call_ollama_chat(
     messages: list[dict[str, str]],
     preferred_model: str,
@@ -221,6 +250,25 @@ async def generate_ollama_chat_reply(
         ],
         {"role": "user", "content": payload.message},
     ]
+
+    if settings.llm_api_key:
+        llm_answer = await _call_configured_llm(
+            messages=messages,
+            api_key=settings.llm_api_key,
+            base_url=settings.llm_base_url,
+            model=settings.llm_model,
+        )
+        if llm_answer:
+            elapsed_ms = int((time.perf_counter() - started) * 1000)
+            return OllamaAgentChatResponse(
+                answer=llm_answer,
+                language=payload.language,
+                modelUsed=settings.llm_model,
+                responseTimeMs=elapsed_ms,
+                usedOllama=False,
+                nutriGrade=payload.nutriGrade,
+                sources=sources,
+            )
 
     answer, model_used = await _call_ollama_chat(
         messages=messages,

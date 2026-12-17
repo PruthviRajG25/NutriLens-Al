@@ -125,7 +125,7 @@ export async function extractLabReportWithAi(
   const { data } = await aiHttp.post<AiLabReportResponse>(
     '/extract/lab-report',
     form,
-    { headers: form.getHeaders() },
+    { headers: form.getHeaders(), timeout: 60000 },
   )
   return data
 }
@@ -207,6 +207,28 @@ export async function getOllamaScanGradeWithAi(payload: {
     '/ollama-agent/scan-grade',
     payload,
     { timeout: 20000 },
+  )
+  return data
+}
+
+export interface AiBarcodeDigitsResponse {
+  barcode: string | null
+  candidates: string[]
+  method: string
+  warnings: string[]
+}
+
+export async function extractBarcodeDigitsWithAi(
+  buffer: Buffer,
+  filename: string,
+  mimeType: string,
+): Promise<AiBarcodeDigitsResponse> {
+  const form = new FormData()
+  form.append('file', buffer, { filename, contentType: mimeType })
+  const { data } = await aiHttp.post<AiBarcodeDigitsResponse>(
+    '/extract/barcode-digits',
+    form,
+    { headers: form.getHeaders(), timeout: 10000 },
   )
   return data
 }

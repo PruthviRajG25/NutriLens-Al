@@ -1,6 +1,7 @@
 import type { NextFunction, Response } from 'express'
 import mongoose from 'mongoose'
 import {
+  extractBarcodeDigitsWithAi,
   extractFoodLabelMultiWithAi,
   extractFoodLabelWithAi,
   type AiFoodLabelResponse,
@@ -225,6 +226,60 @@ export async function lookupBarcode(
     res.status(201).json({
       success: true,
       data: { scan: toScanDto(scan) },
+    })
+  } catch (err) {
+    next(err)
+  }
+}
+
+export async function lookupBarcodeFromImage(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const userId = req.user?.id
+    if (!userId) throw new AppError(401, 'UNAUTHORIZED', 'Authentication required.')
+    if (!req.file) {
+      throw new AppError(400, 'FILE_REQUIRED', 'Please upload a barcode image.')
+    }
+
+    const ocrResult = await extractBarcodeDigitsWithAi(
+      req.file.buffer,
+      req.file.originalname || 'barcode.png',
+      req.file.mimetype,
+    )
+    if (!ocrResult.barcode) {
+      throw new AppError(
+        422,
+        'BARCODE_NOT_DETECTED',
+        ocrResult.warnings[0] ||
+          'Could not read a valid 8–14 digit barcode serial number from the image.',
+      )
+    }
+
+    const mapped = await lookupBarcodeProduct(ocrResult.barcode)
+    const scan = await LabelScanModel.create({
+      userId,
+      source: 'barcode',
+      barcode: mapped.barcode,
+      status: 'draft',
+      extractedNutrition: mapped.extractedNutrition,
+      confirmedNutrition: null,
+      micronutrients: mapped.micronutrients,
+      ingredients: mapped.ingredients,
+      allergens: mapped.allergens,
+      scoreBreakdown: null,
+      confidence: 0.9,
+      warnings: mapped.warnings,
+    })
+
+    res.status(201).json({
+      success: true,
+      data: {
+        barcode: ocrResult.barcode,
+        scan: toScanDto(scan),
+      },
     })
   } catch (err) {
     next(err)

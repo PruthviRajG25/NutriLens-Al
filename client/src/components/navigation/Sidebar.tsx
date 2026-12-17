@@ -25,16 +25,16 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col border-r border-line bg-[var(--color-editorial-surface)] text-ink">
-      <div className="flex items-center justify-between border-b border-line px-5 py-4">
+      <div className="flex items-center justify-center border-b border-line px-4 py-4">
         <Link
           to="/dashboard"
           onClick={onNavigate}
           title="NutriLens AI Dashboard"
-          className="flex items-center gap-2 transition-transform duration-200 hover:scale-[1.02]"
+          className="flex items-center justify-center transition-transform duration-200 hover:scale-[1.02]"
         >
           <BrandLogo
-            desktopClassName="h-10 w-auto object-contain"
-            mobileClassName="h-10 w-auto object-contain"
+            desktopClassName="h-14 max-w-full w-auto object-contain"
+            mobileClassName="h-14 max-w-full w-auto object-contain"
           />
         </Link>
       </div>

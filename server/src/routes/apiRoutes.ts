@@ -41,6 +41,7 @@ import {
   deleteScan,
   getScan,
   lookupBarcode,
+  lookupBarcodeFromImage,
   replaceScanImage,
   uploadMultiScan,
   uploadScan,
@@ -128,6 +129,13 @@ apiRouter.post(
   uploadMultiScan,
 )
 apiRouter.post('/nutriscan/barcode', requireAuth, aiActionLimiter, lookupBarcode)
+apiRouter.post(
+  '/nutriscan/barcode-ocr',
+  requireAuth,
+  aiActionLimiter,
+  uploadImageMiddleware.single('image'),
+  lookupBarcodeFromImage,
+)
 apiRouter.get('/nutriscan/scans/:id', requireAuth, getScan)
 apiRouter.delete('/nutriscan/scans/:id', requireAuth, deleteScan)
 apiRouter.post('/nutriscan/scans/:id/confirm', requireAuth, confirmScan)

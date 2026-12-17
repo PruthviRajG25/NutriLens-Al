@@ -467,8 +467,27 @@ export async function updateMealPlan(
 
     const title = String(req.body?.title ?? '').trim()
     const dateKey = String(req.body?.dateKey ?? '').trim()
-    if (title) plan.title = title.slice(0, 120)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) plan.dateKey = dateKey
+    const validDateKey = /^\d{4}-\d{2}-\d{2}$/.test(dateKey)
+    if (validDateKey) {
+      plan.dateKey = dateKey
+    }
+    if (title) {
+      let nextTitle = title.slice(0, 120)
+      if (validDateKey && /·\s*\d{1,2}\s+[A-Za-z]{3,9}$/.test(nextTitle) && title === plan.title) {
+        const formattedDate = new Date(`${dateKey}T00:00:00`).toLocaleDateString('en-IN', {
+          month: 'short',
+          day: 'numeric',
+        })
+        nextTitle = nextTitle.replace(/·\s*\d{1,2}\s+[A-Za-z]{3,9}$/, `· ${formattedDate}`)
+      }
+      plan.title = nextTitle
+    } else if (validDateKey && /·\s*\d{1,2}\s+[A-Za-z]{3,9}$/.test(plan.title)) {
+      const formattedDate = new Date(`${dateKey}T00:00:00`).toLocaleDateString('en-IN', {
+        month: 'short',
+        day: 'numeric',
+      })
+      plan.title = plan.title.replace(/·\s*\d{1,2}\s+[A-Za-z]{3,9}$/, `· ${formattedDate}`)
+    }
     await plan.save()
 
     res.status(200).json({

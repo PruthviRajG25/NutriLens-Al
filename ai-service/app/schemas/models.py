@@ -170,3 +170,10 @@ class OllamaAgentChatResponse(BaseModel):
 class OllamaTtsRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=1500)
     language: OllamaLanguage = "en"
+
+
+class BarcodeDigitsResponse(BaseModel):
+    barcode: str | None = None
+    candidates: list[str] = Field(default_factory=list)
+    method: str = "tesseract"
+    warnings: list[str] = Field(default_factory=list)

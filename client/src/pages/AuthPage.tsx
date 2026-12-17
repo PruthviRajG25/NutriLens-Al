@@ -17,7 +17,7 @@ import {
   Sun,
   User,
 } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import dishSalad from '../assets/dish-salad.jpg'
 import { GoogleAuthButton } from '../components/auth/GoogleAuthButton'
@@ -31,9 +31,13 @@ interface LocationState {
 
 export function AuthPage() {
   const { login, register } = useAuth()
-  const { theme, toggleTheme } = useTheme()
+  const { theme, toggleTheme, setTheme } = useTheme()
   const location = useLocation()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    setTheme('dark')
+  }, [setTheme])
 
   const mode: 'login' | 'register' =
     location.pathname === '/register' ? 'register' : 'login'
