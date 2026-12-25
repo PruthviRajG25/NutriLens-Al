@@ -33,29 +33,40 @@ async def generate_nutrition_explanations(
 
 async def generate_grounded_chat_reply(payload: ChatRequest) -> ChatResponse:
     settings = get_settings()
-    sources = retrieve_relevant_sources(payload.message, top_k=2)
+    sources = retrieve_relevant_sources(payload.message, top_k=3)
+
+    context_block = "\n".join(
+        f"- [{s.organization} | {s.title}]: {s.snippet}" for s in sources
+    )
+    user_ctx_parts = [
+        f"Dietary preferences: {', '.join(payload.userContext.dietaryPreferences) or 'none'}",
+        f"Allergies (strictly avoid): {', '.join(payload.userContext.allergies) or 'none'}",
+        f"Goals: {', '.join(payload.userContext.healthGoals) or 'general wellness'}",
+    ]
+    if payload.userContext.attachedScanSummary:
+        user_ctx_parts.append(
+            f"Attached product scan: {payload.userContext.attachedScanSummary}"
+        )
+    if payload.userContext.attachedReportSummary:
+        user_ctx_parts.append(
+            f"Attached lab report: {payload.userContext.attachedReportSummary}"
+        )
+    user_ctx = "; ".join(user_ctx_parts) + "."
+
+    messages = [
+        {"role": "system", "content": SYSTEM_GUARDRAIL},
+        {
+            "role": "system",
+            "content": f"User context: {user_ctx}\nTrusted references:\n{context_block}",
+        },
+        *[
+            {"role": h.role, "content": h.content[:500]}
+            for h in payload.history[-6:]
+        ],
+        {"role": "user", "content": payload.message},
+    ]
 
     if settings.llm_api_key and payload.allowExternalProcessing:
-        context_block = "\n".join(
-            f"- [{s.organization} | {s.title}]: {s.snippet}" for s in sources
-        )
-        user_ctx = (
-            f"Dietary preferences: {', '.join(payload.userContext.dietaryPreferences) or 'none'}; "
-            f"Allergies (strictly avoid): {', '.join(payload.userContext.allergies) or 'none'}; "
-            f"Goals: {', '.join(payload.userContext.healthGoals) or 'general wellness'}."
-        )
-        messages = [
-            {"role": "system", "content": SYSTEM_GUARDRAIL},
-            {
-                "role": "system",
-                "content": f"User context: {user_ctx}\nTrusted references:\n{context_block}",
-            },
-            *[
-                {"role": h.role, "content": h.content[:500]}
-                for h in payload.history[-6:]
-            ],
-            {"role": "user", "content": payload.message},
-        ]
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 resp = await client.post(
@@ -77,7 +88,28 @@ async def generate_grounded_chat_reply(payload: ChatRequest) -> ChatResponse:
                 if answer:
                     return ChatResponse(answer=answer, sources=sources)
         except Exception:
-            # Fall back safely to source-grounded summary if the external LLM fails or times out.
+            # Fall back safely to local Ollama or source-grounded summary if the external LLM fails or times out.
+            pass
+
+    if settings.ollama_base_url and settings.ollama_model:
+        try:
+            async with httpx.AsyncClient(timeout=18.0) as client:
+                resp = await client.post(
+                    f"{settings.ollama_base_url.rstrip('/')}/api/chat",
+                    json={
+                        "model": settings.ollama_model,
+                        "messages": messages,
+                        "stream": False,
+                        "options": {"temperature": 0.2, "num_predict": 280},
+                    },
+                )
+                resp.raise_for_status()
+                body = resp.json()
+                answer = (body.get("message", {}).get("content") or "").strip()
+                if answer:
+                    return ChatResponse(answer=answer, sources=sources)
+        except Exception:
+            # Fall back safely to source-grounded reference snippets if Ollama is unreachable.
             pass
 
     allergy_note = (
