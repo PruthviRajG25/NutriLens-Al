@@ -7,8 +7,14 @@ export type VoiceLang = 'en' | 'hi' | 'kn'
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://127.0.0.1:11434/api/chat'
 const OLLAMA_TEXT_MODEL = process.env.OLLAMA_TEXT_MODEL || 'gemma3:1b'
 const OLLAMA_VISION_MODEL = process.env.OLLAMA_VISION_MODEL || 'gemma4:e2b'
+const CLOUD_LLM_API_KEY = process.env.LLM_API_KEY || ''
+const CLOUD_LLM_BASE_URL = (
+  process.env.LLM_BASE_URL || 'https://openrouter.ai/api/v1'
+).replace(/\/+$/, '')
+const CLOUD_LLM_MODEL = process.env.LLM_MODEL || 'openai/gpt-4o-mini'
 
 export function warmUpOllamaModel(): void {
+  if (process.env.VERCEL === '1') return
   void axios
     .post(
       OLLAMA_URL,
@@ -476,48 +482,101 @@ export async function runOllamaVoiceAgent(params: {
         ? `${params.message}\n(कृपया केवल हिन्दी में सरल और स्पष्ट उत्तर दें।)`
         : params.message
 
-  try {
-    const { data } = await axios.post<{
-      message?: { content?: string }
-    }>(
-      OLLAMA_URL,
-      {
-        model: OLLAMA_TEXT_MODEL,
-        stream: false,
-        keep_alive: '30m',
-        options: { temperature: 0.3, num_predict: 160 },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPromptForOllama },
-        ],
-      },
-      { timeout: 20000 },
-    )
-
-    const rawContent = data?.message?.content?.trim()
-    const content = rawContent ? sanitizePlainText(rawContent) : ''
-    if (content) {
-      const response: VoiceAgentResponse = {
-        reply: content,
-        language: lang,
-        model: `ollama/${OLLAMA_TEXT_MODEL}`,
-        latencyMs: Math.max(1, Date.now() - start),
-        clinicalGuidance: detectClinicalGuidance(lower),
-      }
-      if (mongoose.connection.readyState === 1) {
-        void ChatSessionModel.create({
-          userId: new mongoose.Types.ObjectId('000000000000000000000001'),
-          title: params.message.slice(0, 60),
+  if (process.env.VERCEL !== '1') {
+    try {
+      const { data } = await axios.post<{
+        message?: { content?: string }
+      }>(
+        OLLAMA_URL,
+        {
+          model: OLLAMA_TEXT_MODEL,
+          stream: false,
+          keep_alive: '30m',
+          options: { temperature: 0.3, num_predict: 160 },
           messages: [
-            { role: 'user', content: params.message },
-            { role: 'assistant', content },
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPromptForOllama },
           ],
-        }).catch(() => {})
+        },
+        { timeout: 20000 },
+      )
+
+      const rawContent = data?.message?.content?.trim()
+      const content = rawContent ? sanitizePlainText(rawContent) : ''
+      if (content) {
+        const response: VoiceAgentResponse = {
+          reply: content,
+          language: lang,
+          model: `ollama/${OLLAMA_TEXT_MODEL}`,
+          latencyMs: Math.max(1, Date.now() - start),
+          clinicalGuidance: detectClinicalGuidance(lower),
+        }
+        if (mongoose.connection.readyState === 1) {
+          void ChatSessionModel.create({
+            userId: new mongoose.Types.ObjectId('000000000000000000000001'),
+            title: params.message.slice(0, 60),
+            messages: [
+              { role: 'user', content: params.message },
+              { role: 'assistant', content },
+            ],
+          }).catch(() => {})
+        }
+        return response
       }
-      return response
+    } catch {
+      // Try cloud LLM or deterministic engine below
     }
-  } catch {
-    // Fall back seamlessly to instant deterministic engine
+  }
+
+  if (CLOUD_LLM_API_KEY) {
+    try {
+      const { data } = await axios.post<{
+        choices?: Array<{ message?: { content?: string } }>
+      }>(
+        `${CLOUD_LLM_BASE_URL}/chat/completions`,
+        {
+          model: CLOUD_LLM_MODEL,
+          temperature: 0.3,
+          max_tokens: 220,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPromptForOllama },
+          ],
+        },
+        {
+          timeout: 18000,
+          headers: {
+            Authorization: `Bearer ${CLOUD_LLM_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+        },
+      )
+
+      const rawContent = data?.choices?.[0]?.message?.content?.trim()
+      const content = rawContent ? sanitizePlainText(rawContent) : ''
+      if (content) {
+        const response: VoiceAgentResponse = {
+          reply: content,
+          language: lang,
+          model: CLOUD_LLM_MODEL,
+          latencyMs: Math.max(1, Date.now() - start),
+          clinicalGuidance: detectClinicalGuidance(lower),
+        }
+        if (mongoose.connection.readyState === 1) {
+          void ChatSessionModel.create({
+            userId: new mongoose.Types.ObjectId('000000000000000000000001'),
+            title: params.message.slice(0, 60),
+            messages: [
+              { role: 'user', content: params.message },
+              { role: 'assistant', content },
+            ],
+          }).catch(() => {})
+        }
+        return response
+      }
+    } catch {
+      // Fall back seamlessly to instant deterministic engine
+    }
   }
 
   return quick
@@ -543,43 +602,97 @@ export async function runOllamaVisionAnalysis(params: {
     params.prompt?.trim() ||
     'Identify the food, nutrition label, or lab report in this image. Estimate calories/macros or key findings in 2-4 concise sentences.'
 
-  try {
-    const { data } = await axios.post<{
-      message?: { content?: string }
-    }>(
-      OLLAMA_URL,
-      {
-        model: OLLAMA_VISION_MODEL,
-        stream: false,
-        options: { temperature: 0.25, num_predict: 200 },
-        messages: [
-          {
-            role: 'system',
-            content: `You are NutriLens Live Vision AI. ${langInstruction} Be concise, accurate, and practical. Write in plain text without any markdown asterisks (* or **).`,
-          },
-          {
-            role: 'user',
-            content: userPrompt,
-            images: [cleanBase64],
-          },
-        ],
-      },
-      { timeout: 18000 },
-    )
+  if (process.env.VERCEL !== '1') {
+    try {
+      const { data } = await axios.post<{
+        message?: { content?: string }
+      }>(
+        OLLAMA_URL,
+        {
+          model: OLLAMA_VISION_MODEL,
+          stream: false,
+          options: { temperature: 0.25, num_predict: 200 },
+          messages: [
+            {
+              role: 'system',
+              content: `You are NutriLens Live Vision AI. ${langInstruction} Be concise, accurate, and practical. Write in plain text without any markdown asterisks (* or **).`,
+            },
+            {
+              role: 'user',
+              content: userPrompt,
+              images: [cleanBase64],
+            },
+          ],
+        },
+        { timeout: 18000 },
+      )
 
-    const rawContent = data?.message?.content?.trim()
-    const content = rawContent ? sanitizePlainText(rawContent) : ''
-    if (content) {
-      return {
-        reply: content,
-        language: lang,
-        model: `ollama/${OLLAMA_VISION_MODEL}`,
-        latencyMs: Math.max(1, Date.now() - start),
-        clinicalGuidance: detectClinicalGuidance(content.toLowerCase()),
+      const rawContent = data?.message?.content?.trim()
+      const content = rawContent ? sanitizePlainText(rawContent) : ''
+      if (content) {
+        return {
+          reply: content,
+          language: lang,
+          model: `ollama/${OLLAMA_VISION_MODEL}`,
+          latencyMs: Math.max(1, Date.now() - start),
+          clinicalGuidance: detectClinicalGuidance(content.toLowerCase()),
+        }
       }
+    } catch {
+      // Try cloud LLM vision fallback below
     }
-  } catch {
-    // Fallback if vision model is busy or offline
+  }
+
+  if (CLOUD_LLM_API_KEY) {
+    try {
+      const { data } = await axios.post<{
+        choices?: Array<{ message?: { content?: string } }>
+      }>(
+        `${CLOUD_LLM_BASE_URL}/chat/completions`,
+        {
+          model: CLOUD_LLM_MODEL,
+          temperature: 0.25,
+          max_tokens: 240,
+          messages: [
+            {
+              role: 'system',
+              content: `You are NutriLens Live Vision AI. ${langInstruction} Be concise, accurate, and practical. Write in plain text without any markdown asterisks (* or **).`,
+            },
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: userPrompt },
+                {
+                  type: 'image_url',
+                  image_url: { url: `data:image/jpeg;base64,${cleanBase64}` },
+                },
+              ],
+            },
+          ],
+        },
+        {
+          timeout: 18000,
+          headers: {
+            Authorization: `Bearer ${CLOUD_LLM_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+        },
+      )
+
+      const rawContent = data?.choices?.[0]?.message?.content?.trim()
+      const content = rawContent ? sanitizePlainText(rawContent) : ''
+      if (content) {
+        return {
+          reply: content,
+          language: lang,
+          model: CLOUD_LLM_MODEL,
+          latencyMs: Math.max(1, Date.now() - start),
+          clinicalGuidance: detectClinicalGuidance(content.toLowerCase()),
+        }
+      }
+    } catch {
+      // Fallback if cloud vision call fails
+    }
   }
 
   const fallbackReply =
