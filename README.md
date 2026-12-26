@@ -1,5 +1,9 @@
 <a id="top"></a>
 
+<p align="center">
+  <img src="docs/assets/nutrilens-logo.png" alt="NutriLens AI Logo" width="420" />
+</p>
+
 # 🥗 NutriLens AI
 
 **✨ AI-Powered Personalized Nutrition and Health Intelligence Platform**
