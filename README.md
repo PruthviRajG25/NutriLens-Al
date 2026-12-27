@@ -4,7 +4,11 @@
   <img src="docs/assets/nutrilens-logo.png" alt="NutriLens AI Logo" width="420" />
 </p>
 
-
+<p align="center">
+  <video src="https://raw.githubusercontent.com/PruthviRajG25/NutriLens-Al/main/docs/assets/nutrilens-demo.mp4" width="100%" controls autoplay loop muted playsinline>
+    <a href="docs/assets/nutrilens-demo.mp4">🎬 Watch NutriLens AI Demo Video</a>
+  </video>
+</p>
 
 **✨ AI-Powered Personalized Nutrition and Health Intelligence Platform**
 
