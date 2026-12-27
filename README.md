@@ -7,7 +7,7 @@
 <p align="center">
   <img src="docs/assets/nutrilens-demo.gif" alt="NutriLens AI Demo" width="100%" />
   <br />
-  <sub><a href="docs/assets/nutrilens-demo.mp4">🎬 Watch full HD video with audio</a></sub>
+  
 </p>
 
 **✨ AI-Powered Personalized Nutrition and Health Intelligence Platform**
