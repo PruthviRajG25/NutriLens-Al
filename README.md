@@ -5,9 +5,9 @@
 </p>
 
 <p align="center">
-  <video src="https://raw.githubusercontent.com/PruthviRajG25/NutriLens-Al/main/docs/assets/nutrilens-demo.mp4" width="100%" controls autoplay loop muted playsinline>
-    <a href="docs/assets/nutrilens-demo.mp4">🎬 Watch NutriLens AI Demo Video</a>
-  </video>
+  <img src="docs/assets/nutrilens-demo.gif" alt="NutriLens AI Demo" width="100%" />
+  <br />
+  <sub><a href="docs/assets/nutrilens-demo.mp4">🎬 Watch full HD video with audio</a></sub>
 </p>
 
 **✨ AI-Powered Personalized Nutrition and Health Intelligence Platform**
