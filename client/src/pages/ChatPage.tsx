@@ -341,8 +341,8 @@ export function ChatPage() {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      <Card className="flex h-[72vh] flex-col lg:col-span-8">
+    <div className="grid min-w-0 gap-5 pb-20 sm:gap-6 sm:pb-6 lg:grid-cols-12">
+      <Card className="flex min-h-[68vh] h-[calc(100dvh-8.5rem)] max-h-[820px] min-w-0 flex-col overflow-hidden lg:col-span-8 lg:h-[72vh]">
         <CardHeader
           title="AI Nutritionist"
           subtitle="Local Ollama Voice Agent (EN / हिन्दी) & Source-Grounded RAG"
@@ -358,7 +358,7 @@ export function ChatPage() {
           }
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/60 px-6 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface/60 px-4 py-2 sm:px-6">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -397,7 +397,7 @@ export function ChatPage() {
           </label>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+        <div className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-3 py-4 sm:px-6 sm:py-5">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -408,8 +408,8 @@ export function ChatPage() {
               <div
                 className={
                   msg.role === 'user'
-                    ? 'max-w-[85%] rounded-2xl bg-[#0f2942] px-4 py-3 text-sm text-white dark:bg-emerald-600'
-                    : 'max-w-[88%] rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink'
+                    ? 'max-w-[92%] break-words rounded-2xl bg-[#0f2942] px-3.5 py-2.5 text-sm text-white sm:max-w-[85%] sm:px-4 sm:py-3 dark:bg-emerald-600'
+                    : 'max-w-[94%] break-words rounded-2xl border border-border bg-surface px-3.5 py-2.5 text-sm text-ink sm:max-w-[88%] sm:px-4 sm:py-3'
                 }
               >
                 {msg.attachmentPreviewUrl ? (
@@ -544,23 +544,23 @@ export function ChatPage() {
           ) : null}
         </div>
 
-        <div className="border-t border-border p-4">
+        <div className="min-w-0 border-t border-border p-3 sm:p-4">
           {error ? (
             <div
               role="alert"
-              className="mb-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300"
+              className="mb-3 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs break-words text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300"
             >
               <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
+              <span className="min-w-0 break-words">{error}</span>
             </div>
           ) : null}
 
-          <div className="mb-3 grid gap-2 sm:grid-cols-2">
+          <div className="mb-3 grid min-w-0 gap-2 sm:grid-cols-2">
             <select
               value={attachedScanId}
               onChange={(e) => setAttachedScanId(e.target.value)}
               aria-label="Attach scanned product"
-              className="rounded-xl border border-border bg-white px-3 py-1.5 text-xs text-navy-900 dark:bg-slate-900"
+              className="w-full min-w-0 truncate rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-ink"
             >
               <option value="">Attach food scan (optional)</option>
               {scans.map((s) => (
@@ -575,7 +575,7 @@ export function ChatPage() {
               value={attachedReportId}
               onChange={(e) => setAttachedReportId(e.target.value)}
               aria-label="Attach lab report"
-              className="rounded-xl border border-border bg-white px-3 py-1.5 text-xs text-navy-900 dark:bg-slate-900"
+              className="w-full min-w-0 truncate rounded-xl border border-border bg-surface px-3 py-1.5 text-xs text-ink"
             >
               <option value="">Attach lab report (optional)</option>
               {reports.map((r) => (
@@ -586,7 +586,7 @@ export function ChatPage() {
             </select>
           </div>
 
-          <label className="mb-3 flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
+          <label className="mb-3 flex items-start gap-2 text-[11px] leading-relaxed break-words text-ink-muted sm:text-xs">
             <input
               type="checkbox"
               checked={allowExternalProcessing}
@@ -595,7 +595,7 @@ export function ChatPage() {
               }
               className="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-brand-green focus:ring-sky-accent"
             />
-            <span>
+            <span className="min-w-0">
               Allow external AI processing. If enabled and configured, your
               message, recent chat history, dietary preferences, allergies, and
               goals will be sent to the provider (OpenAI by default). The
@@ -639,25 +639,27 @@ export function ChatPage() {
             className="hidden"
           />
 
-          <form onSubmit={handleSubmit} className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setCameraOpen(true)}
-              aria-label="Open camera"
-              title="Take photo with camera"
-              className="inline-flex items-center justify-center rounded-xl border border-border bg-surface px-3 py-2.5 text-navy-900 hover:bg-card"
-            >
-              <Camera className="h-4 w-4 text-brand-green-dark" />
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              aria-label="Attach photo or file"
-              title="Attach photo or file"
-              className="inline-flex items-center justify-center rounded-xl border border-border bg-surface px-3 py-2.5 text-navy-900 hover:bg-card"
-            >
-              <Paperclip className="h-4 w-4 text-brand-green-dark" />
-            </button>
+          <form onSubmit={handleSubmit} className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCameraOpen(true)}
+                aria-label="Open camera"
+                title="Take photo with camera"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-navy-900 hover:bg-card"
+              >
+                <Camera className="h-4 w-4 text-brand-green-dark" />
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                aria-label="Attach photo or file"
+                title="Attach photo or file"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-navy-900 hover:bg-card"
+              >
+                <Paperclip className="h-4 w-4 text-brand-green-dark" />
+              </button>
+            </div>
             <input
               type="text"
               value={input}
@@ -665,48 +667,50 @@ export function ChatPage() {
               placeholder={
                 voiceLang === 'hi'
                   ? 'हिन्दी में पूछें या फोटो जोड़ें...'
-                  : 'Ask a nutrition question, speak, or attach a photo...'
+                  : 'Ask a nutrition question...'
               }
               maxLength={800}
-              className="flex-1 rounded-xl border border-border bg-white px-4 py-2.5 text-sm focus:border-sky-accent focus:outline-none dark:bg-slate-900"
+              className="h-10 min-w-0 flex-1 basis-36 rounded-xl border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-sky-accent focus:outline-none sm:px-4"
             />
-            {isSpeechRecognitionSupported() ? (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {isSpeechRecognitionSupported() ? (
+                <button
+                  type="button"
+                  onClick={handleVoiceInput}
+                  aria-label={listening ? 'Stop voice input' : 'Start voice input'}
+                  className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition sm:px-3.5 ${
+                    listening
+                      ? 'bg-rose-600 text-white'
+                      : 'border border-border bg-surface text-navy-900 hover:bg-card'
+                  }`}
+                >
+                  {listening ? (
+                    <>
+                      <MicOff className="h-4 w-4 shrink-0" />
+                      <span className="hidden sm:inline">Stop</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="h-4 w-4 shrink-0 text-brand-green-dark" />
+                      <span className="hidden sm:inline">Speak</span>
+                    </>
+                  )}
+                </button>
+              ) : null}
               <button
-                type="button"
-                onClick={handleVoiceInput}
-                aria-label={listening ? 'Stop voice input' : 'Start voice input'}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition ${
-                  listening
-                    ? 'bg-rose-600 text-white'
-                    : 'border border-border bg-surface text-navy-900 hover:bg-card'
-                }`}
+                type="submit"
+                disabled={sending || (!input.trim() && !attachedFile)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-green px-3.5 text-sm font-medium text-white hover:bg-brand-green-dark disabled:opacity-50 sm:gap-2 sm:px-4"
               >
-                {listening ? (
-                  <>
-                    <MicOff className="h-4 w-4" />
-                    <span>Stop</span>
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-4 w-4 text-brand-green-dark" />
-                    <span>Speak</span>
-                  </>
-                )}
+                <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Send</span>
               </button>
-            ) : null}
-            <button
-              type="submit"
-              disabled={sending || (!input.trim() && !attachedFile)}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand-green px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-green-dark disabled:opacity-50"
-            >
-              <Send className="h-4 w-4" aria-hidden="true" />
-              <span>Send</span>
-            </button>
+            </div>
           </form>
         </div>
       </Card>
 
-      <div className="space-y-5 lg:col-span-4">
+      <div className="min-w-0 space-y-5 lg:col-span-4">
         <Card>
           <CardHeader
             title="Suggested Questions"
